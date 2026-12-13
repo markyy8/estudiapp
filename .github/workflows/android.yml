@@ -29,6 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build number
+        shell: bash
+        # this repo took over the builds from an older one (last Android build 312, last Windows build 111);
+        # Play and the Windows updater only accept higher numbers, so builds count from 1000 + run_number
+        run: echo "BUILD=$((GITHUB_RUN_NUMBER + 1000))" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -69,8 +74,8 @@ jobs:
           npx cap sync android
           python3 patch_android.py
           # every build must be installable over the previous one: rising versionCode, same signing key
-          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
-          grep -q "versionCode ${{ github.run_number }}" android/app/build.gradle
+          sed -i "s/versionCode 1$/versionCode ${{ env.BUILD }}/; s/versionName \"1.0\"/versionName \"1.0.${{ env.BUILD }}\"/" android/app/build.gradle
+          grep -q "versionCode ${{ env.BUILD }}" android/app/build.gradle
           # the shared debug key keeps debug builds installable over each other; public copies don't ship it
           # and Gradle makes its own
           if [ -f debug.keystore ]; then mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore; fi
@@ -123,7 +128,7 @@ jobs:
           printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
           pip install --quiet google-api-python-client google-auth
           python3 scripts/play_upload.py --json "$RUNNER_TEMP/play.json" --package es.estudiapp.app --aab estudiapp.aab \
-            --track alpha --name "1.0.${{ github.run_number }}" --notes "$(git log -1 --format=%B | head -c 480)"
+            --track alpha --name "1.0.${{ env.BUILD }}" --notes "$(git log -1 --format=%B | head -c 480)"
           rm -f "$RUNNER_TEMP/play.json"
       - name: Update android-latest pre-release
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
@@ -133,7 +138,7 @@ jobs:
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest estudiapp.apk --prerelease --target "$GITHUB_SHA" \
             --title "App Android (última versión)" \
-            --notes "Descarga estudiapp.apk en el móvil y ábrelo para instalar o actualizar. Build ${{ github.run_number }} de ${GITHUB_SHA::7}."
+            --notes "Descarga estudiapp.apk en el móvil y ábrelo para instalar o actualizar. Build ${{ env.BUILD }} de ${GITHUB_SHA::7}."
       - name: Update play-latest pre-release (Play Store bundle)
         if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && hashFiles('estudiapp.aab') != ''
         env:
@@ -142,7 +147,7 @@ jobs:
           gh release delete play-latest --yes --cleanup-tag || true
           gh release create play-latest estudiapp.aab --prerelease --target "$GITHUB_SHA" \
             --title "Google Play bundle (última versión)" \
-            --notes "estudiapp.aab para subir en Play Console → Prueba cerrada → Crear versión. versionCode ${{ github.run_number }}, de ${GITHUB_SHA::7}."
+            --notes "estudiapp.aab para subir en Play Console → Prueba cerrada → Crear versión. versionCode ${{ env.BUILD }}, de ${GITHUB_SHA::7}."
       - name: Publish live update
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
@@ -150,7 +155,7 @@ jobs:
         run: |
           # the native side of this APK: a live update only goes to APKs with the same one
           NATIVE=$( (cat mobile/package.json mobile/package-lock.json mobile/capacitor.config.json mobile/patch_android.py mobile/native/*.java mobile/icons/*.png; [ -f mobile/google-services.json ] && echo fcm) | sha256sum | cut -c1-16)
-          python3 scripts/publish_update.py android --build ${{ github.run_number }} --zip estudiapp-www.zip --native-hash "$NATIVE"
+          python3 scripts/publish_update.py android --build ${{ env.BUILD }} --zip estudiapp-www.zip --native-hash "$NATIVE"
       - name: Attach APK to the release
         if: github.event_name == 'release'
         env:
