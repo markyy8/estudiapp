@@ -1,0 +1,98 @@
+name: Windows app
+# Builds the Windows desktop app (Tauri wrapper around dist/web) and publishes it:
+#  - push to main that changes the app / manual run: updates the "desktop-latest" pre-release
+#    with estudiapp-setup.exe (installer) and estudiapp-portable.exe
+#  - a published release: attaches both to that release
+#  - pull requests that touch desktop/: the installer is available as a run artifact
+#  - push to main: also publishes the signed installer as an auto-update that the installed app
+#    downloads on its own (needs the TAURI_SIGNING_PRIVATE_KEY* and SUPABASE_SECRET_KEY secrets)
+# Windows runners count double against the free Actions minutes, so this only runs when it matters.
+# See docs/DESKTOP.md and docs/UPDATES.md.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "platform/**", "scripts/**", "desktop/**", ".github/workflows/desktop.yml"]
+  pull_request:
+    paths: ["desktop/**", "platform/desktop.js", ".github/workflows/desktop.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Build web app
+        run: python scripts/build.py
+      - name: Prepare desktop app
+        working-directory: desktop
+        run: |
+          npm ci --no-audit --no-fund
+          python prepare_www.py
+          npx tauri icon ../platform/icons/icon-512.png
+      - name: Build installer
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+        run: |
+          # each build installs over the previous one: rising version, same app identifier
+          # without the signing key (forks, first setup) the installer is built without the update signature
+          # the app checks updates against the public key; both halves come from the repository secrets
+          UPD=true; { [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_SIGNING_PUBLIC_KEY" ]; } || { UPD=false; echo "::warning::No TAURI_SIGNING_* secrets: building without auto-update"; }
+          npx tauri build --config "{\"version\":\"1.0.${{ github.run_number }}\",\"bundle\":{\"createUpdaterArtifacts\":$UPD},\"plugins\":{\"updater\":{\"pubkey\":\"$TAURI_SIGNING_PUBLIC_KEY\"}}}"
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe ../estudiapp-setup.exe
+          if [ "$UPD" = true ]; then cp src-tauri/target/release/bundle/nsis/*-setup.exe.sig ../estudiapp-setup.exe.sig; fi
+          cp src-tauri/target/release/estudiapp.exe ../estudiapp-portable.exe
+      # only for pull requests (main publishes to desktop-latest), short-lived, and a full Actions storage quota must not stop the desktop-latest release below
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: estudiapp-windows
+          retention-days: 2
+          path: |
+            estudiapp-setup.exe
+            estudiapp-portable.exe
+      - name: Update desktop-latest pre-release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-latest --yes --cleanup-tag || true
+          gh release create desktop-latest estudiapp-setup.exe estudiapp-portable.exe --prerelease --target "$GITHUB_SHA" \
+            --title "App de Windows (última versión)" \
+            --notes "Descarga estudiapp-setup.exe y ábrelo para instalar o actualizar (no pide permisos de administrador). estudiapp-portable.exe funciona sin instalar. Build ${{ github.run_number }} de ${GITHUB_SHA::7}."
+      - name: Publish auto-update
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && hashFiles('estudiapp-setup.exe.sig') != ''
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python scripts/publish_update.py desktop --version "1.0.${{ github.run_number }}" \
+            --installer estudiapp-setup.exe --signature estudiapp-setup.exe.sig --notes "Build ${{ github.run_number }} de ${GITHUB_SHA::7}"
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" estudiapp-setup.exe estudiapp-portable.exe --clobber

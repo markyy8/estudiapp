@@ -1,0 +1,158 @@
+name: Android APK
+# Builds the Android app (Capacitor wrapper around dist/web) and publishes it:
+#  - push to main / manual run: updates the "android-latest" pre-release with estudiapp.apk
+#  - a published release: attaches the APK to that release
+#  - pull requests: the APK is available as a run artifact
+#  - push to main: also publishes the web layer as a live update that installed APKs pick up on
+#    their own (scripts/publish_update.py, needs the SUPABASE_SECRET_KEY secret)
+# The Play Store bundle (estudiapp.aab, published to the play-latest pre-release) is built from the same project with `prepare_www.py --play`: it never
+# downloads live updates nor links to the APK (Play delivers its updates).
+# Push notifications are built in when the GOOGLE_SERVICES_JSON secret is set.
+# Google Play: pushing a tag play-* (e.g. play-2026-12-07) builds from that commit and uploads the AAB to the closed
+# testing track ("alpha") as a new release, once the PLAY_SERVICE_ACCOUNT_JSON secret exists (docs/ANDROID.md).
+# See docs/ANDROID.md and docs/UPDATES.md.
+on:
+  push:
+    branches: [main]
+    tags: ["play-*"]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build web app
+        run: python3 scripts/build.py
+      - name: Create Android project
+        working-directory: mobile
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          # Firebase config for push notifications (secret raw JSON/base64, or fallback to mobile/google-services.json)
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '"project_info"'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+            fi
+          fi
+          npm ci --no-audit --no-fund
+          python3 prepare_www.py
+          npx cap add android
+          mkdir -p assets
+          # the adaptive icon's background layer must match the edge colour of icon-maskable-512.png (#f4f7fd),
+          # or the launcher shows dark stripes around the shrunk foreground
+          cp ../platform/icons/icon-maskable-512.png assets/icon-only.png
+          cp ../platform/icons/icon-512.png assets/logo.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#f4f7fd' --iconBackgroundColorDark '#f4f7fd' \
+            --splashBackgroundColor '#06080d' --splashBackgroundColorDark '#06080d'
+          npx cap sync android
+          python3 patch_android.py
+          # every build must be installable over the previous one: rising versionCode, same signing key
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -q "versionCode ${{ github.run_number }}" android/app/build.gradle
+          # the shared debug key keeps debug builds installable over each other; public copies don't ship it
+          # and Gradle makes its own
+          if [ -f debug.keystore ]; then mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore; fi
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            # release build signed with the real key (repository secrets, see docs/ANDROID.md)
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../../estudiapp.apk
+          else
+            echo "::warning::No release key in secrets: building a debug-signed APK"
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../../estudiapp.apk
+          fi
+          # the live update is the web layer of the direct-download APK, never of the Play variant below
+          (cd ../www && zip -qr ../../estudiapp-www.zip .)
+          if [ -n "$KEYSTORE_B64" ]; then
+            # Google Play bundle: same native project, web layer without live updates or APK links
+            (cd .. && python3 prepare_www.py --play && npx cap copy android)
+            grep -q '__HUB_STORE__="play"' app/src/main/assets/public/index.html
+            ./gradlew bundleRelease --no-daemon
+            cp app/build/outputs/bundle/release/app-release.aab ../../estudiapp.aab
+            rm -f "$RUNNER_TEMP/release.jks"
+          fi
+      # Run artifacts count against the account's Actions storage quota (500 MB on a private repo, recalculated only every
+      # 6-12 h), and a full quota made every upload fail. So only pull requests upload one (the APK, to try the PR, kept
+      # 2 days). Builds of main publish outside artifact storage instead: the APK to the android-latest pre-release and
+      # the Play bundle to play-latest (both below).
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        with:
+          name: estudiapp-apk
+          path: estudiapp.apk
+          retention-days: 2
+      - name: Upload to Google Play (closed testing)
+        if: startsWith(github.ref, 'refs/tags/play-') && hashFiles('estudiapp.aab') != ''
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then echo "::error::PLAY_SERVICE_ACCOUNT_JSON secret missing: upload estudiapp.aab from the play-latest release by hand"; exit 1; fi
+          printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+          pip install --quiet google-api-python-client google-auth
+          python3 scripts/play_upload.py --json "$RUNNER_TEMP/play.json" --package es.estudiapp.app --aab estudiapp.aab \
+            --track alpha --name "1.0.${{ github.run_number }}" --notes "$(git log -1 --format=%B | head -c 480)"
+          rm -f "$RUNNER_TEMP/play.json"
+      - name: Update android-latest pre-release
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest estudiapp.apk --prerelease --target "$GITHUB_SHA" \
+            --title "App Android (última versión)" \
+            --notes "Descarga estudiapp.apk en el móvil y ábrelo para instalar o actualizar. Build ${{ github.run_number }} de ${GITHUB_SHA::7}."
+      - name: Update play-latest pre-release (Play Store bundle)
+        if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && hashFiles('estudiapp.aab') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete play-latest --yes --cleanup-tag || true
+          gh release create play-latest estudiapp.aab --prerelease --target "$GITHUB_SHA" \
+            --title "Google Play bundle (última versión)" \
+            --notes "estudiapp.aab para subir en Play Console → Prueba cerrada → Crear versión. versionCode ${{ github.run_number }}, de ${GITHUB_SHA::7}."
+      - name: Publish live update
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          # the native side of this APK: a live update only goes to APKs with the same one
+          NATIVE=$( (cat mobile/package.json mobile/package-lock.json mobile/capacitor.config.json mobile/patch_android.py mobile/native/*.java mobile/icons/*.png; [ -f mobile/google-services.json ] && echo fcm) | sha256sum | cut -c1-16)
+          python3 scripts/publish_update.py android --build ${{ github.run_number }} --zip estudiapp-www.zip --native-hash "$NATIVE"
+      - name: Attach APK to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" estudiapp.apk --clobber

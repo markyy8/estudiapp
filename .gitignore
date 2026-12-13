@@ -1,0 +1,14 @@
+dist/
+__pycache__/
+.DS_Store
+Thumbs.db
+mobile/www/
+mobile/android/
+mobile/node_modules/
+*.jks
+desktop/www/
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/src-tauri/icons/
+mobile/google-services.json
