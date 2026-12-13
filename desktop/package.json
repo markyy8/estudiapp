@@ -1,0 +1,12 @@
+{
+  "name": "estudiapp-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Estudiapp para Windows (Tauri). Ver docs/DESKTOP.md",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

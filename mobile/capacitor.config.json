@@ -1,0 +1,29 @@
+{
+  "appId": "es.estudiapp.app",
+  "appName": "Estudiapp",
+  "webDir": "www",
+  "backgroundColor": "#06080d",
+  "android": {
+    "backgroundColor": "#06080d"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 10000,
+      "resetWhenUpdate": true,
+      "autoDeleteFailed": true,
+      "autoDeletePrevious": true,
+      "statsUrl": ""
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert",
+        "sound"
+      ]
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

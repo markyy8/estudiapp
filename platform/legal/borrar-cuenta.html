@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eliminar tu cuenta · Estudiapp</title>
+<meta name="description" content="Elimina tu cuenta de Estudiapp y todos sus datos.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="legal-page.css">
+<script src="legal-page.js"></script>
+<!-- Página pública para borrar la cuenta (Google Play la exige además del botón de la app): <sitio>/borrar-cuenta.
+     Inicia sesión (correo y contraseña, Google o enlace de recuperación) y llama a la función delete_my_account de
+     Supabase (supabase/migrations/20261130000020_delete_account.sql). La sesión solo vive en memoria: la página no
+     deja nada guardado en el navegador. El texto fijo va en un <article> por idioma (legal-page.js enseña uno);
+     el formulario es común y sus textos los pone el script de abajo según el idioma que se vea. -->
+<style>
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin-top: 16px; }
+.card h2 { margin-top: 0; }
+.card label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+.card input { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.card button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.card button.pri { background: var(--blue); border-color: transparent; color: #fff; }
+.card button.danger { background: #e5342b; border-color: transparent; color: #fff; }
+.card button:disabled { opacity: .5; cursor: default; }
+.card button.link { border: 0; padding: 0; background: none; color: var(--blue); font-weight: 500; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.msg { font-size: 14px; min-height: 1em; margin: 10px 0 0; }
+.msg.err { color: #e5342b; }
+.ok { color: #15803d; }
+@media (prefers-color-scheme: dark) { .msg.err { color: #ff5a52; } .ok { color: #4ade80; } }
+[hidden] { display: none !important; }
+@media (max-width: 520px) { .card { padding: 18px 16px; border-radius: 12px; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="./"><img src="icons/icon-192.png" alt="">Estudiapp</a>
+  <nav class="lang"><a href="?l=es" data-switch="es">Español</a><a href="?l=en" data-switch="en">English</a></nav>
+</header>
+
+<article data-lang-block="es" lang="es">
+<h1>Eliminar tu cuenta de Estudiapp</h1>
+<p>Aquí puedes borrar tu cuenta de Estudiapp y todos los datos que guarda en el servidor, sin necesidad de instalar la app.</p>
+<h2>Qué se borra</h2>
+<ul>
+<li>Tu inicio de sesión (correo y contraseña, o Google).</li>
+<li>Tu progreso guardado en la nube: XP, respuestas, asignaturas, plan y ajustes.</li>
+<li>Las asignaturas que creaste o importaste, guardadas en tu cuenta.</li>
+<li>Tu tarjeta de la clasificación (apodo, avatar y estadísticas).</li>
+<li>Tu pertenencia a grupos, tus mensajes del chat y las asignaturas que compartiste en ellos.</li>
+<li>Tus avisos (tokens de notificaciones push) y tu contador de uso de la IA.</li>
+</ul>
+<p>Los grupos que creaste no desaparecen para los demás: pasan al miembro más antiguo. Si estabas solo en un grupo, se borra.</p>
+<p>El borrado es inmediato y no se puede deshacer. No guardamos copias de tus datos.</p>
+<h2>Desde la app</h2>
+<p>En Estudiapp: <b>Ajustes → Cuenta y sincronización → Eliminar cuenta…</b></p>
+<p>Si usas Estudiapp sin cuenta (sin correo), tus datos solo se pueden borrar desde la app, en ese mismo apartado, porque aquí no hay con qué iniciar sesión.</p>
+</article>
+
+<article data-lang-block="en" lang="en">
+<h1>Delete your Estudiapp account</h1>
+<p>Here you can delete your Estudiapp account and all the data it keeps on the server, without installing the app.</p>
+<h2>What gets deleted</h2>
+<ul>
+<li>Your sign-in (email and password, or Google).</li>
+<li>Your progress saved in the cloud: XP, answers, subjects, plan and settings.</li>
+<li>The subjects you created or imported, saved in your account.</li>
+<li>Your leaderboard card (nickname, avatar and stats).</li>
+<li>Your group memberships, your chat messages and the subjects you shared in groups.</li>
+<li>Your push notification tokens and your AI usage counter.</li>
+</ul>
+<p>Groups you created don't disappear for everyone else: they pass to the longest-standing member. If you were alone in a group, it's deleted.</p>
+<p>Deletion is immediate and can't be undone. We keep no copies of your data.</p>
+<h2>From the app</h2>
+<p>In Estudiapp: <b>Settings → Account and sync → Delete account…</b></p>
+<p>If you use Estudiapp without an account (no email), your data can only be deleted from the app, in that same place, because there's nothing to sign in with here.</p>
+</article>
+
+<!-- 1. iniciar sesión -->
+<section class="card" id="login">
+  <h2 data-t="loginTitle"></h2>
+  <p data-t="loginSub" style="color:var(--muted)"></p>
+  <form id="form" autocomplete="on">
+    <label for="email" data-t="email"></label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="pass" data-t="pass"></label>
+    <input id="pass" type="password" autocomplete="current-password" required>
+    <div class="row">
+      <button class="pri" type="submit" data-t="signin"></button>
+      <button type="button" id="google" data-t="google" hidden></button>
+    </div>
+  </form>
+  <div class="row"><button class="link" type="button" id="forgot" data-t="forgot"></button></div>
+  <p class="msg" id="msg1" role="status"></p>
+</section>
+
+<!-- 2. confirmar -->
+<section class="card" id="confirm" hidden>
+  <h2 data-t="confirmTitle"></h2>
+  <p><span data-t="as"></span> <b id="who"></b></p>
+  <p data-t="final"></p>
+  <label for="word" data-t="wordLab"></label>
+  <input id="word" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <div class="row">
+    <button class="danger" type="button" id="del" disabled data-t="delete"></button>
+    <button type="button" id="cancel" data-t="cancel"></button>
+  </div>
+  <p class="msg err" id="msg2" role="alert"></p>
+</section>
+
+<!-- 3. hecho -->
+<section class="card" id="done" hidden>
+  <h2 class="ok" data-t="doneTitle"></h2>
+  <p data-t="doneText"></p>
+</section>
+
+<footer><a href="privacidad">Privacidad · Privacy</a> · <a href="terminos">Términos · Terms</a> · <a href="./">Estudiapp</a></footer>
+</main>
+<script>
+"use strict";
+(function () {
+  var SB = "https://mklpuylhzbnfzervpnej.supabase.co";
+  var KEY = "sb_publishable_k4lMy2iIPtMJRJ0fkyAdBw_moDJpJoO";
+  var T = {
+    es: {
+      loginTitle: "Eliminar desde la web",
+      loginSub: "Inicia sesión para demostrar que la cuenta es tuya. Después tendrás que confirmarlo.",
+      email: "Correo", pass: "Contraseña", signin: "Iniciar sesión", google: "Continuar con Google",
+      forgot: "¿Has olvidado la contraseña? Te enviamos un enlace",
+      confirmTitle: "Confirma el borrado", as: "Cuenta:",
+      final: "Se borrarán para siempre la cuenta y todos los datos de arriba.",
+      word: "ELIMINAR", wordLab: "Escribe ELIMINAR para confirmar",
+      delete: "Eliminar mi cuenta", deleting: "Eliminando…", cancel: "Cancelar",
+      doneTitle: "Cuenta eliminada",
+      doneText: "Tu cuenta y sus datos se han borrado del servidor. Si tenías la app instalada, al abrirla empezará de cero; puedes desinstalarla.",
+      eNeed: "Escribe tu correo y tu contraseña.",
+      eCreds: "Correo o contraseña incorrectos.",
+      eConfirm: "Confirma tu correo antes de iniciar sesión.",
+      eRate: "Demasiados intentos. Espera un minuto.",
+      eNet: "Sin conexión con el servidor.",
+      eNotReady: "El servidor aún no permite borrar cuentas desde aquí. Inténtalo más tarde o hazlo desde la app.",
+      eGeneric: "No se pudo completar",
+      eMail: "Escribe tu correo arriba y vuelve a pulsar.",
+      mailSent: "Si ese correo tiene cuenta, te llegará un enlace. Ábrelo en este dispositivo y volverás aquí con la sesión iniciada."
+    },
+    en: {
+      loginTitle: "Delete on the web",
+      loginSub: "Sign in to prove the account is yours. You'll confirm after that.",
+      email: "Email", pass: "Password", signin: "Sign in", google: "Continue with Google",
+      forgot: "Forgot your password? We'll email you a link",
+      confirmTitle: "Confirm deletion", as: "Account:",
+      final: "The account and all the data listed above will be deleted forever.",
+      word: "DELETE", wordLab: "Type DELETE to confirm",
+      delete: "Delete my account", deleting: "Deleting…", cancel: "Cancel",
+      doneTitle: "Account deleted",
+      doneText: "Your account and its data have been deleted from the server. If you had the app installed, it will start from scratch when you open it; you can uninstall it.",
+      eNeed: "Enter your email and password.",
+      eCreds: "Wrong email or password.",
+      eConfirm: "Confirm your email before signing in.",
+      eRate: "Too many attempts. Wait a minute.",
+      eNet: "No connection to the server.",
+      eNotReady: "The server can't delete accounts from here yet. Try again later or do it from the app.",
+      eGeneric: "Couldn't complete it",
+      eMail: "Type your email above and press again.",
+      mailSent: "If that email has an account, you'll get a link. Open it on this device and you'll come back here signed in."
+    }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  // el idioma lo elige legal-page.js (?l=, idioma del navegador o el botón Español/English): se sigue su data-show
+  var root = document.documentElement;
+  function lang() { return root.getAttribute("data-show") === "en" ? "en" : "es"; }
+  function t(k) { return T[lang()][k]; }
+  function paint() {
+    document.title = lang() === "en" ? "Delete your account · Estudiapp" : "Eliminar tu cuenta · Estudiapp";
+    document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = t(el.getAttribute("data-t")); });
+    checkWord();
+  }
+  new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ["data-show"] });
+
+  // la sesión solo vive en memoria: esta página no deja nada guardado
+  var token = null;
+  function show(step) { ["login", "confirm", "done"].forEach(function (id) { $(id).hidden = id !== step; }); }
+  function jwt(tk) {
+    try { var b = tk.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4))))); } catch (e) { return null; }
+  }
+  function signedIn(tk) {
+    var p = jwt(tk); if (!p || !p.sub) return false;
+    token = tk; $("who").textContent = p.email || p.sub;
+    $("word").value = ""; checkWord(); show("confirm");
+    return true;
+  }
+  async function api(path, opts) {
+    var h = { apikey: KEY, "Content-Type": "application/json" };
+    if (opts.token) h.Authorization = "Bearer " + opts.token;
+    var r;
+    try { r = await fetch(SB + path, { method: opts.method || "POST", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+    catch (e) { throw { code: "network" }; }
+    var d = {}; try { d = await r.json(); } catch (e) { }
+    if (!r.ok) throw { code: d.error_code || d.code || d.error || ("http_" + r.status), status: r.status, message: d.msg || d.message || d.error_description || "" };
+    return d;
+  }
+  function errText(e) {
+    if (!e) return t("eGeneric");
+    if (e.code === "network") return t("eNet");
+    if (e.code === "invalid_credentials" || /invalid login/i.test(e.message || "")) return t("eCreds");
+    if (e.code === "email_not_confirmed") return t("eConfirm");
+    if (e.status === 429 || e.code === "over_email_send_rate_limit") return t("eRate");
+    if (e.status === 404 || e.code === "PGRST202") return t("eNotReady");
+    return t("eGeneric") + " (" + (e.message || e.code) + ").";
+  }
+
+  // vuelta de Google o del enlace de recuperación: #access_token=…
+  if (/(^#|&)access_token=/.test(location.hash)) {
+    var q = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", location.pathname + location.search);
+    signedIn(q.get("access_token"));
+  } else if (/(^#|&)error_description=/.test(location.hash)) {
+    var qe = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, "", location.pathname + location.search);
+    $("msg1").textContent = qe.get("error_description") || "";
+  }
+
+  $("form").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var email = $("email").value.trim(), pass = $("pass").value;
+    if (!email || !pass) { $("msg1").textContent = t("eNeed"); return; }
+    var b = ev.submitter || $("form").querySelector("button[type=submit]"); b.disabled = true; $("msg1").textContent = "";
+    try {
+      var d = await api("/auth/v1/token?grant_type=password", { body: { email: email, password: pass } });
+      $("pass").value = "";
+      if (!d.access_token || !signedIn(d.access_token)) throw { code: "invalid_credentials" };
+    } catch (e) { $("msg1").textContent = errText(e); }
+    b.disabled = false;
+  });
+
+  var back = location.origin + location.pathname;
+  $("google").onclick = function () { location.href = SB + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back); };
+  fetch(SB + "/auth/v1/settings", { headers: { apikey: KEY } }).then(function (r) { return r.json(); })
+    .then(function (s) { if (s && s.external && s.external.google) $("google").hidden = false; }).catch(function () { });
+
+  $("forgot").onclick = async function () {
+    var email = $("email").value.trim();
+    if (!email) { $("msg1").textContent = t("eMail"); $("email").focus(); return; }
+    $("msg1").textContent = "";
+    try { await api("/auth/v1/recover?redirect_to=" + encodeURIComponent(back), { body: { email: email } }); $("msg1").textContent = t("mailSent"); }
+    catch (e) { $("msg1").textContent = errText(e); }
+  };
+
+  function checkWord() { $("del").disabled = $("word").value.trim().toUpperCase() !== t("word"); }
+  $("word").addEventListener("input", checkWord);
+  $("cancel").onclick = function () {
+    if (token) api("/auth/v1/logout", { token: token }).catch(function () { });
+    token = null; show("login");
+  };
+  $("del").onclick = async function () {
+    var b = $("del"); if (b.disabled || !token) return;
+    b.disabled = true; b.textContent = t("deleting"); $("msg2").textContent = "";
+    try {
+      await api("/rest/v1/rpc/delete_my_account", { token: token, body: {} });
+      token = null; show("done");
+    } catch (e) {
+      $("msg2").textContent = errText(e);
+      b.textContent = t("delete"); checkWord();
+    }
+  };
+
+  paint();
+})();
+</script>
+</body>
+</html>

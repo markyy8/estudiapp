@@ -1,0 +1,1 @@
+{{if eq (print .Data.lang) "en"}}Confirm your account{{else}}Confirma tu cuenta{{end}}

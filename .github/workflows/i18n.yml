@@ -1,0 +1,17 @@
+name: Translations
+# Fails if a UI text in app/ or platform/ has no English translation in platform/i18n.js.
+# Run it locally with: node scripts/check_i18n.js
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  i18n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check that every UI text is translated
+        run: node scripts/check_i18n.js

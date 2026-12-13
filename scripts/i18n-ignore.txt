@@ -1,0 +1,181 @@
+# Textos que scripts/check_i18n.js encuentra pero que NO hay que traducir:
+# nombres propios, claves técnicas, CSS, sintaxis de PDF, instrucciones para la IA (van en español a propósito
+# porque el temario está en español) o contenido generado que vive dentro de las preguntas.
+# Una línea por texto, exactamente como lo imprime el script. Las partes variables se escriben {0}, {1}...
+
+# core.js
+Claude
+Junior
+Senior
+Sé comprensivo y alentador, pero señala los errores.
+Corrige como lo haría el profesor en el examen: justo y riguroso.
+Corrige con máxima exigencia, como un profesor estricto: penaliza imprecisiones, omisiones y errores de sintaxis.
+
+# create.js
+{0}, parte {1}{2}{3}
+, parte {0}
+notesSlides/notesSlide
+Notas: {0}
+¿Qué {0} «{1}»?
+¿A qué concepto se refiere esta frase de tus apuntes?
+Según tus apuntes: «{0}»
+Explica: {0}
+bloque práctico
+teoría
+Si este tema no tiene nada práctico, deja "ejercicios" vacío.
+
+# extra.js
+CÓDIGO/DATOS:
+
+# focus.js
+sonido {0}: uso la versión sintetizada
+
+# glassnav.js
+(prefers-reduced-motion: reduce)
+input, textarea, select, button.dd, .dd-menu, .dp-pop, .editor, .fdock, #mobilebar, .modal, [contenteditable], .heat, .vbars, .tabs, pre, .codeblock, table, .noswipe
+transform .09s ease-in, opacity .09s ease-in
+transform .45s cubic-bezier(.3,1.4,.4,1), opacity .3s
+
+# league.js
+Chat
+
+# motion.js
+(hover: hover) and (pointer: fine)
+
+# notes.js
+"Inter",-apple-system,"Segoe UI",system-ui,sans-serif
+<< /Type /Catalog /Pages 2 0 R >>
+<< /Type /Pages /Kids [{0}] /Count {1} >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {0} {1}] /Resources << /XObject << /Im0 {2} 0 R >> >> /Contents {3} 0 R >>
+IMPORTANTE (el profesor dijo que entra en el examen) ·
+(texto y fotos de partes escritas a mano)
+Las secciones marcadas IMPORTANTE son lo que el profesor dijo que entra en el examen: al menos la mitad de las preguntas deben salir de ellas.
+Responde únicamente con el JSON, sin texto alrededor ni bloques de código.
+btn ghost nb-del
+btn ghost sm nb-del
+
+# practice.js
+Java
+Bash
+"compila": true/false,
+, "codigoCorregido": tu misma solución con los errores corregidos (mínimos cambios)
+, "mejorada": tu solución corregida y completa
+abstract boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws try void while true false var String List ArrayList Map HashMap Set HashSet Scanner Override
+auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while NULL include define pid_t size_t ssize_t FILE
+
+# select.js
+ArrowDown
+ArrowUp
+Enter
+m15 6-6 6 6 6
+m9 6 6 6-6 6
+
+# ui.js
+a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])
+Estudiapp
+(prefers-color-scheme: dark)
+General
+
+# ai.js
+OpenRouter
+Gemini
+Claude (Anthropic)
+Bearer {0}
+X-Ai-Left
+SHA-256
+AIza…
+sk-ant-…
+Google AI Studio
+Responde solo: ok
+
+# native.js
+App
+Haptics
+LocalNotifications
+KeepAwake
+Share
+Filesystem
+CapacitorUpdater
+PushNotifications
+Escape
+
+# pwa.js
+(display-mode: standalone)
+
+# Contenido de usuario o técnico
+Apuntes {0}
+Cuaderno {0}
+T ·
+{0} · En pausa — Estudiapp
+[{0}] IMPORTANTE (el profesor dijo que entra en el examen) · {1}
+· {0} · ★ importante
++{0} XP
+scale({0}, {1})
+activo {0}
+q {0} 0 0 {1} 0 0 cm /Im0 Do Q
+msg {0}
+dk-btn {0}
+HTTP {0}
+wl-msg {0}
+use strict
+# Lista de reportadas que se copia al portapapeles para pegarla en el chat (va en español)
+[{0}] {1} — {2}\n  {3}\n  Claude: la pregunta está bien. {4}
+[{0}] {1} — {2}\n  {3}\n  Claude: la pregunta tiene un error, correcta {4}. {5}
+[{0}] {1} — {2}\n  {3}\n  Claude: la pregunta tiene un error. {4}
+[{0}] {1}\n  {2}\n  Claude: la pregunta está bien. {3}
+[{0}] {1}\n  {2}\n  Claude: la pregunta tiene un error, correcta {3}. {4}
+[{0}] {1}\n  {2}\n  Claude: la pregunta tiene un error. {3}
+# Iguales en inglés
+{0} flashcards
+{0} / {1} XP
+{0} min
+{0} XP
+# Técnicos: CSS, clases, PDF, nombres de archivo, referencias de fuente y texto para compartir
+{0}, diap. {1}
+{0}, pág. {1}
+left .28s cubic-bezier(.2,1,.3,1),top .28s cubic-bezier(.2,1,.3,1),opacity .35s,transform .45s cubic-bezier(.2,1.3,.4,1)
+stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)
+width 1s cubic-bezier(.2,.8,.2,1)
+{0} lg-badge
+{0} 0 obj
+{0}\n\nFotos:
+{0} (con notas).pdf
+0 auto
+{0}\n\n— Estudiapp
+# Cubierto por PATTERNS en platform/i18n.js ("Ejercicio 2 de 3")
+{0} {1} de {2}
+# La fecha ya sale en el idioma elegido (toLocale* en platform/i18n.js)
+{0}: {1} XP
+# Ya en inglés (rama inglesa de un texto que elige el idioma)
+Notes
+# CSS (ui.js, arrastrar menús)
+transform .26s cubic-bezier(.2,.8,.2,1)
+transform .24s cubic-bezier(.2,.8,.2,1)
+# Nombre del plugin nativo (native.js)
+AppIcon
+NbClipboard
+# platform/errors.js: datos técnicos de los informes de errores, nunca se muestran
+Android
+Windows
+ChromeOS
+Linux
+Safari
+Edge
+Opera
+Samsung
+code {0}
+(sin mensaje)
+# Contexto de los reportes: se guarda en el servidor, no se ve en la app (extra.js, practice.js)
+revisar reporte
+explicación de test
+corrección
+pregunta sobre la corrección
+Estudiapp · trazos copiados {0}
+(pointer: coarse)
+# Fórmulas (core.js) y dibujos de temas.js: clases CSS y trazos SVG
+mp tall
+mo un
+mbop int
+·*×
+mo cm
+M0 0L10 5L0 10z
