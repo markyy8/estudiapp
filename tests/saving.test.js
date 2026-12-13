@@ -34,7 +34,7 @@ async function withApp(fn) {
   try {
     const ctx = await browser.newContext({ serviceWorkers: "block", locale: "es-ES" });
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-    await ctx.addInitScript(() => { try { localStorage.setItem("estudiapp-onboarded", "1"); localStorage.setItem("hub-errors", "off"); } catch (e) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem("estudiapp-onboarded", "1"); localStorage.setItem("hub-ai-intro", "1"); localStorage.setItem("hub-errors", "off"); } catch (e) { } });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push("pageerror: " + e.message));

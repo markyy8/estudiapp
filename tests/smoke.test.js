@@ -36,7 +36,7 @@ test("the app opens and every main screen renders without JavaScript errors", { 
     const ctx = await browser.newContext({ serviceWorkers: "block", locale: "es-ES" });
     // sin red externa: así la prueba no crea sesiones en Supabase ni gasta IA
     await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-    await ctx.addInitScript(() => { try { localStorage.setItem("estudiapp-onboarded", "1"); localStorage.setItem("hub-errors", "off"); } catch (e) { } });
+    await ctx.addInitScript(() => { try { localStorage.setItem("estudiapp-onboarded", "1"); localStorage.setItem("hub-ai-intro", "1"); localStorage.setItem("hub-errors", "off"); } catch (e) { } });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push("pageerror: " + e.message));

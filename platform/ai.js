@@ -298,22 +298,37 @@
     const body = h("div", { class: "stack" });
     if (!pick) {
       if (srv.age === "minor") body.append(h("p", { class: "small muted" }, "La IA de Estudiapp es solo para mayores de 18 años. Todo lo demás funciona igual, también crear asignaturas sin IA y las que comparte tu grupo."));
-      else body.append(h("p", { class: "small muted" }, "La IA de Estudiapp funciona sin configurar nada, con un límite diario por persona. Para usarla sin límite, conecta tu propia IA."));
+      else body.append(h("p", { class: "small muted" }, "La IA de Estudiapp tiene un límite diario por persona y necesita una cuenta con el correo confirmado. Con tu propia IA no tienes ese límite, y conectarla es gratis y tarda un minuto."),
+        h("div", { class: "row", style: { gap: "8px", flexWrap: "wrap" } },
+          h("button", { class: "btn pri", type: "button", onclick: () => { pick = "openrouter"; render(); } }, "Conectar OpenRouter (gratis)"),
+          h("button", { class: "btn", type: "button", onclick: () => { pick = "gemini"; render(); } }, "Usar una clave de Gemini (gratis)")));
       if (srv.age !== "minor") body.append(h("p", { class: "small muted" }, "Usa el plan gratuito de Google Gemini: Google puede usar lo que envías para mejorar sus productos. No incluyas datos personales ni información sensible."));
       if (own()) body.append(h("div", { class: "row" }, h("button", { class: "btn", onclick: () => { cfg.prov = ""; save(); pick = ""; apply(); toast("Usando la IA de Estudiapp"); } }, "Usar la IA de Estudiapp")));
     } else {
       const key = h("input", { type: "password", value: cfg.keys[pick] || "", autocomplete: "off", "aria-label": "Clave de " + PROV[pick].name, placeholder: { openrouter: "sk-or-… (opcional si inicias sesión)", gemini: "AIza…", anthropic: "sk-ant-…" }[pick], style: { flex: 1 } });
       const model = h("select", { "aria-label": "Modelo" }, (PROV[pick].models.length ? PROV[pick].models : [[modelOf(pick) || "", modelOf(pick) || "Cargando modelos…"]]).map(([id, lab]) => h("option", { value: id, selected: modelOf(pick) === id }, lab)));
       if (pick === "openrouter" && !PROV.openrouter.models.length) loadOrModels().then(list => { if (list.length) render(); });
+      const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text);
+      const steps = (...li) => h("ol", { class: "small", style: { margin: 0, paddingLeft: "1.3em", display: "grid", gap: "4px" } }, li.map(x => h("li", null, x)));
       const help = {
-        openrouter: h("p", { class: "small muted" }, "Pulsa «Conectar», inicia sesión en OpenRouter y vuelves aquí ya conectado. Los modelos marcados «gratis» no cuestan nada (con un límite diario de OpenRouter); los demás se pagan con tu saldo de OpenRouter."),
-        gemini: h("p", { class: "small muted" }, "Consigue una clave gratis en ", h("a", { href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener" }, "Google AI Studio"), " (entra con tu cuenta de Google y pulsa «Create API key»), cópiala y pégala aquí. No pide tarjeta. En la capa gratuita Google puede usar lo que envías para mejorar sus modelos."),
+        openrouter: h("div", { class: "stack" },
+          canOAuth()
+            ? steps("Pulsa «Conectar con OpenRouter».", "Entra o crea tu cuenta (vale con Google) y pulsa «Authorize».", "Vuelves aquí ya conectado. Elige un modelo marcado «gratis».")
+            : steps(h("span", null, "Abre ", link("https://openrouter.ai/settings/keys", "openrouter.ai/settings/keys"), " y entra o crea tu cuenta (vale con Google)."),
+                    "Pulsa «Create API Key», llámala Estudiapp y créala.",
+                    "Copia la clave (empieza por sk-or-), pégala aquí, elige un modelo marcado «gratis» y pulsa «Guardar» y «Probar»."),
+          h("p", { class: "small muted" }, "Los modelos «gratis» no cuestan nada (OpenRouter pone un límite diario). Los demás se pagan con tu saldo de OpenRouter.")),
+        gemini: h("div", { class: "stack" },
+          steps(h("span", null, "Abre ", link("https://aistudio.google.com/apikey", "Google AI Studio"), " y entra con tu cuenta de Google."),
+                "Pulsa «Create API key». Si te pregunta por un proyecto, acepta el que te propone.",
+                "Copia la clave (empieza por AIza), pégala aquí y pulsa «Guardar» y «Probar»."),
+          h("p", { class: "small muted" }, "Es gratis y no pide tarjeta. En la capa gratuita Google puede usar lo que envías para mejorar sus modelos: no incluyas datos personales.")),
         anthropic: h("p", { class: "small muted" }, "Usa la API de Anthropic con tu clave. Pagas tú el uso según tu cuenta de API."),
       }[pick];
       const store = () => { cfg.keys[pick] = key.value.trim(); if (model.value) cfg.models[pick] = model.value; cfg.prov = cfg.keys[pick] ? pick : (cfg.prov === pick ? "" : cfg.prov); save(); };
-      body.append(help,
-        pick === "openrouter" && canOAuth() ? h("div", { class: "row" }, h("button", { class: "btn pri", onclick: () => { if (model.value) { cfg.models.openrouter = model.value; save(); } startOpenRouter(); } }, cfg.keys.openrouter ? "Volver a conectar con OpenRouter" : "Conectar con OpenRouter")) : null,
-        h("div", { class: "row" }, key, model),
+      body.append(help);
+      if (pick === "openrouter" && canOAuth()) body.append(h("div", { class: "row" }, h("button", { class: "btn pri", onclick: () => { if (model.value) { cfg.models.openrouter = model.value; save(); } startOpenRouter(); } }, cfg.keys.openrouter ? "Volver a conectar con OpenRouter" : "Conectar con OpenRouter")));
+      body.append(h("div", { class: "row" }, key, model),
         h("div", { class: "row" },
           h("button", { class: "btn", onclick: () => { store(); apply(); toast(cfg.keys[pick] ? "Guardado: usarás " + PROV[pick].name : "Clave borrada"); } }, "Guardar"),
           h("button", { class: "btn ghost", onclick: async () => {
@@ -330,6 +345,31 @@
       h("div", { class: "spread" }, h("span", null, "Qué IA usar"), sel),
       body, msg);
   }
+  /* ---------- al entrar por primera vez: invitar a conectar una IA propia ---------- */
+  // Una sola vez por dispositivo (localStorage "hub-ai-intro"), después de la bienvenida y solo si no hay IA propia.
+  function openSetup(p) { pick = p; if (location.hash !== "#ajustes") location.hash = "ajustes"; else render(); setTimeout(() => { const c = document.getElementById("ai-card"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150); }
+  function aiIntro() {
+    try { if (own() || localStorage.getItem("hub-ai-intro")) return; localStorage.setItem("hub-ai-intro", "1"); } catch (e) { return; }
+    const close = () => md.remove();
+    const go = p => { close(); if (p === "openrouter" && canOAuth()) startOpenRouter(); else openSetup(p); };
+    const md = h("div", { class: "modal", onclick: e => { if (e.target === md) close(); } },
+      h("div", { class: "glass card stack", style: { maxWidth: "460px" } },
+        h("h2", null, "Conecta tu propia IA gratis"),
+        h("p", { class: "small" }, "Estudiapp usa IA para crear asignaturas con tus apuntes, corregir tus respuestas y explicarte lo que falles. Con tu propia IA lo tienes sin límite diario, y es gratis."),
+        h("p", { class: "small muted" }, "OpenRouter: entras con tu cuenta y listo, sin copiar nada. Gemini: copias una clave de Google AI Studio. Las dos son gratis y la clave se queda solo en este dispositivo."),
+        h("div", { class: "stack", style: { gap: "8px" } },
+          h("button", { class: "btn pri", type: "button", onclick: () => go("openrouter") }, "Conectar OpenRouter (gratis)"),
+          h("button", { class: "btn", type: "button", onclick: () => go("gemini") }, "Usar una clave de Gemini (gratis)"),
+          h("button", { class: "btn ghost", type: "button", onclick: close }, "Ahora no")),
+        h("p", { class: "small muted" }, "Puedes hacerlo cuando quieras en Ajustes → Inteligencia artificial. Sin IA propia puedes usar la IA de Estudiapp con un límite diario, o crear asignaturas sin IA.")));
+    document.body.append(md);
+  }
+  whenReady(() => {
+    if (window.__HUB_WELCOME_PENDING__) window.addEventListener("estudiapp:entered", () => setTimeout(aiIntro, 1500), { once: true });
+    else setTimeout(aiIntro, 1500);
+  });
+  window.__HUB_AI_SETUP__ = openSetup;
+
   // envolvemos render() cuando ya existen todas las capas (este archivo va antes de main.js)
   const baseRender = render;
   render = function () {
