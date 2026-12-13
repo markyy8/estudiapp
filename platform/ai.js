@@ -131,7 +131,7 @@
   }
 
   /* ---------- IA de Estudiapp (función "ai" de Supabase) ---------- */
-  const srv = { state: "unknown", left: null, model: "", ping: null, age: "unknown" }; // state: unknown | ok | off · age: ok | minor | unknown
+  const srv = { state: "unknown", left: null, model: "", ping: null, age: "unknown", blocked: "" }; // state: unknown | ok | off · age: ok | minor | unknown · blocked: "" | account_required | email_unconfirmed
   const SB = () => window.__HUB_SB__;
   async function srvFetch(body) {
     const sb = SB(); if (!sb) throw { code: "not_granted" };
@@ -147,7 +147,7 @@
       try {
         const res = await srvFetch({ ping: true });
         const d = await res.json().catch(() => ({}));
-        if (res.ok && d.ok) { srv.state = "ok"; srv.left = d.left || null; srv.model = d.model || ""; if (d.age) srv.age = d.age; }
+        if (res.ok && d.ok) { srv.state = "ok"; srv.left = d.left || null; srv.model = d.model || ""; if (d.age) srv.age = d.age; srv.blocked = d.blocked || ""; }
         else srv.state = "off";
       } catch (e) { srv.state = e && e.code === "network" ? "unknown" : "off"; }
       if (srv.state === "unknown") srv.ping = null; // sin conexión: se vuelve a probar más tarde
@@ -192,6 +192,7 @@
         throw { code: srv.age === "minor" ? "age_restricted" : "age_cancel" };
       }
       if (d.error === "age_restricted") { srv.age = "minor"; apply(); throw { code: "age_restricted" }; }
+      if (d.error === "account_required" || d.error === "email_unconfirmed") { srv.blocked = d.error; apply(); throw { code: d.error }; }
       if (d.error === "quota") throw { code: "quota", scope: d.scope, kind };
       if (d.error === "busy") throw { code: "busy" };
       if (d.error === "not_configured") { srv.state = "off"; throw { code: "not_granted" }; }
@@ -221,7 +222,7 @@
     s.json = (prompt, opts) => call(prompt + SYS_JSON, Object.assign({}, opts, { json: true })); // askJSON() lo parsea
     return s;
   }
-  const available = () => !!own() || (srv.state === "ok" && srv.age !== "minor");
+  const available = () => !!own() || (srv.state === "ok" && srv.age !== "minor" && !srv.blocked);
   // espera a que la app haya arrancado (S existe y se ve la interfaz) antes de pintar
   const whenReady = fn => { const t = () => { const sh = document.getElementById("shell"); if (typeof S !== "undefined" && S && sh && !sh.hidden) fn(); else setTimeout(t, 200); }; t(); };
   function apply() { CAP.sample = available() ? makeSample() : null; if (typeof AI_NAME !== "undefined") AI_NAME = "la IA"; render(); }
@@ -281,6 +282,7 @@
     const p = own();
     if (p) return "Ahora usas " + PROV[p].name + (modelOf(p) ? " · " + modelOf(p) : "") + ".";
     if (srv.state === "ok" && srv.age === "minor") return "La IA de Estudiapp no está disponible para menores de 18 años.";
+    if (srv.state === "ok" && srv.blocked) return claudeErr({ code: srv.blocked });
     if (srv.state === "ok") {
       const l = srv.left || {};
       return "Ahora usas la IA de Estudiapp. Hoy te quedan " + (l.create ?? "?") + " usos para crear asignaturas y " + (l.assist ?? "?") + " para corregir y explicar. Si conectas tu propia IA no tienes ese límite.";
@@ -345,6 +347,8 @@
     if (c === "quota") return e.scope === "global"
       ? "La IA gratuita de Estudiapp ha llegado a su límite de hoy. Conecta tu propia IA en Ajustes (OpenRouter o Gemini son gratis) o vuelve mañana."
       : "Has gastado los usos de hoy de la IA de Estudiapp para " + (e.kind === "create" ? "crear asignaturas" : "corregir y explicar") + ". Conecta tu propia IA en Ajustes (OpenRouter o Gemini son gratis) o vuelve mañana.";
+    if (c === "account_required") return "La IA de Estudiapp necesita una cuenta (gratis). Crea una en Ajustes → Cuenta y sincronización, o conecta tu propia IA (OpenRouter o Gemini son gratis).";
+    if (c === "email_unconfirmed") return "Confirma tu correo para usar la IA de Estudiapp: abre el enlace que te enviamos al crear la cuenta. Mientras, puedes conectar tu propia IA en Ajustes.";
     if (c === "age_restricted") return "La IA de Estudiapp es solo para mayores de 18 años. Puedes seguir usando todo lo demás, y comparar con la solución para autoevaluarte.";
     if (c === "age_cancel") return "Para usar la IA de Estudiapp necesitamos saber que tienes 18 años o más.";
     if (c === "busy") return "La IA está muy ocupada ahora mismo. Espera un minuto y vuelve a intentarlo.";

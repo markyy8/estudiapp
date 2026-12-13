@@ -1618,6 +1618,8 @@
     "La IA de Estudiapp no está disponible para menores de 18 años.": "Estudiapp AI isn't available to people under 18.",
     "La IA de Estudiapp es solo para mayores de 18 años. Todo lo demás funciona igual, también crear asignaturas sin IA y las que comparte tu grupo.": "Estudiapp AI is only for people aged 18 or over. Everything else works the same, including creating subjects without AI and the ones your group shares.",
     "La IA de Estudiapp es solo para mayores de 18 años. Puedes seguir usando todo lo demás, y comparar con la solución para autoevaluarte.": "Estudiapp AI is only for people aged 18 or over. You can keep using everything else, and compare with the solution to grade yourself.",
+    "La IA de Estudiapp necesita una cuenta (gratis). Crea una en Ajustes → Cuenta y sincronización, o conecta tu propia IA (OpenRouter o Gemini son gratis).": "Estudiapp AI needs a (free) account. Create one in Settings → Account & sync, or connect your own AI (OpenRouter and Gemini are free).",
+    "Confirma tu correo para usar la IA de Estudiapp: abre el enlace que te enviamos al crear la cuenta. Mientras, puedes conectar tu propia IA en Ajustes.": "Confirm your email to use Estudiapp AI: open the link we sent you when you created your account. Meanwhile, you can connect your own AI in Settings.",
     "Para usar la IA de Estudiapp necesitamos saber que tienes 18 años o más.": "To use Estudiapp AI we need to know you're 18 or over.",
     "Escribe tu fecha de nacimiento.": "Enter your date of birth.",
     "Estudiapp es para mayores de 16 años.": "Estudiapp is for people aged 16 or over.",

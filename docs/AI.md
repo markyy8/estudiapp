@@ -49,14 +49,21 @@ group's owner, can remove it.
    or older clients show a generic error instead of asking for the date.
 4. **Secrets** (Edge Functions → Secrets): `GEMINI_API_KEY` (required). Optional: `GEMINI_MODEL`
    (default `gemini-3.5-flash-lite`), `AI_DAILY_CREATE` (40 calls per person per day, about 3 subjects),
-   `AI_DAILY_ASSIST` (10), `AI_DAILY_GLOBAL` (1500 calls per day across everyone), `AI_ALLOW_ANON` (`1` lets people
-   without an account use it; `0` requires an account), `AI_DAILY_CREATE_ANON` (20) and `AI_DAILY_ASSIST_ANON` (5)
-   for people without an account, `AI_PER_MINUTE` (20 calls per person per minute), `AI_DAILY_BUDGET_USD` (5) and
+   `AI_DAILY_ASSIST` (10), `AI_DAILY_GLOBAL` (300 calls per day across everyone), `AI_ALLOW_ANON` (default `0`:
+   only accounts; `1` also lets guest sessions use it, which anyone can create in bulk with the public key),
+   `AI_REQUIRE_CONFIRMED` (default `1`: the account must have confirmed its email; Google accounts already have),
+   `AI_DAILY_CREATE_ANON` (20) and `AI_DAILY_ASSIST_ANON` (5) for guest sessions when allowed,
+   `ALLOWED_ORIGINS` (comma-separated web origins allowed to call the functions, see
+   `supabase/functions/_shared/cors.ts`; unset means any), `AI_PER_MINUTE` (20 calls per person per minute), `AI_DAILY_BUDGET_USD` (5) and
    `AI_MONTHLY_BUDGET_USD` (50), `AI_PRICE_IN` / `AI_PRICE_OUT` (0.30 / 2.50 USD per million tokens),
    `AI_MAX_OUTPUT` (32000 tokens per call). The spend cap and the per-minute limit need
    `supabase/migrations/20261130000010_ai_budget_and_error_reports.sql`; run it before deploying the function.
 
 Until the function and the secret exist, the server AI simply reports as unavailable and everything else works.
+
+**Running it at zero cost.** The server AI is the only part that spends money per user. Without `GEMINI_API_KEY`
+(or without deploying `ai`) it answers `not_configured`, the app hides it and people use their own AI or none.
+Forks and self-hosted copies use their own Supabase project and their own key, so they never touch yours.
 
 ## Cost
 A subject is about 1 + (number of topics) calls, each with up to ~60k characters of notes in and a large JSON out.

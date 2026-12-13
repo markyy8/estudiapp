@@ -10,14 +10,17 @@
 //   stream=true  → text/plain con el texto según llega
 //   stream=false → { text }
 // Errores: { error: "quota", scope: "user"|"global" } (429), "unauthorized" (401), "not_configured" (503), "upstream" (502),
+//          "account_required" (403: sesión sin cuenta), "email_unconfirmed" (403: cuenta sin correo confirmado),
+//          "origin" (403: web no permitida en ALLOWED_ORIGINS, ver _shared/cors.ts),
 //          "busy" (429: demasiadas llamadas en un minuto, o Google ocupado),
 //          "age_required" (403: la cuenta no ha dicho su fecha de nacimiento), "age_restricted" (403: menor de 18).
 // Edad: la IA de Estudiapp es solo para mayores de 18 (condiciones de la API de Gemini). La fecha de nacimiento la
 // declara la persona y vive en auth.users.raw_user_meta_data.birth_date ("AAAA-MM-DD"); se lee aquí con getUser.
 //
 // Secretos opcionales: GEMINI_MODEL (por defecto gemini-3.5-flash-lite), AI_DAILY_CREATE (40), AI_DAILY_ASSIST (10),
-// AI_DAILY_GLOBAL (1500), AI_ALLOW_ANON ("1": también sesiones sin cuenta), AI_DAILY_CREATE_ANON (20) y
-// AI_DAILY_ASSIST_ANON (5) para sesiones sin cuenta, AI_PER_MINUTE (20 llamadas por persona y minuto),
+// AI_DAILY_GLOBAL (300), AI_ALLOW_ANON ("0": solo cuentas; "1": también sesiones sin cuenta, que cualquiera puede crear
+// sin límite), AI_DAILY_CREATE_ANON (20) y AI_DAILY_ASSIST_ANON (5) para sesiones sin cuenta,
+// AI_REQUIRE_CONFIRMED ("1": la cuenta tiene que haber confirmado su correo), AI_PER_MINUTE (20 llamadas por persona y minuto),
 // AI_DAILY_BUDGET_USD (5) y AI_MONTHLY_BUDGET_USD (50): tope de gasto estimado para todo el mundo,
 // AI_PRICE_IN (0.30) y AI_PRICE_OUT (2.50): precio en USD por millón de tokens del modelo, para estimar el gasto,
 // AI_MAX_OUTPUT (32000): tokens de salida como mucho por llamada.
@@ -25,14 +28,7 @@
 // sin ese SQL la función sigue funcionando solo con los cupos diarios.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const CORS: Record<string, string> = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+import { corsFor } from "../_shared/cors.ts";
 
 const env = (k: string, d = "") => (Deno.env.get(k) || d).trim();
 const num = (k: string, d: number) => {
@@ -97,6 +93,10 @@ const usageOf = (r: any): Usage | null => {
 const missing = (e: any) => !!e && /PGRST202|42883|42P01|does not exist|Could not find the function/i.test(String(e.code || "") + " " + String(e.message || ""));
 
 Deno.serve(async (req) => {
+  const { ok: originOk, headers: CORS } = corsFor(req);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  if (!originOk) return json({ error: "origin" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -108,16 +108,20 @@ Deno.serve(async (req) => {
   const { data: u, error: uErr } = await admin.auth.getUser(jwt);
   const user = u && u.user;
   if (uErr || !user) return json({ error: "unauthorized" }, 401);
-  if (user.is_anonymous && env("AI_ALLOW_ANON", "1") !== "1") return json({ error: "account_required" }, 403);
+  // Sesiones sin cuenta: cualquiera puede crear miles con la clave pública, así que por defecto no usan la IA del
+  // servidor. Cuentas: con el correo confirmado (las de Google ya lo están), para que no salgan gratis a puñados.
+  const anon = !!user.is_anonymous;
+  const blocked = anon
+    ? (env("AI_ALLOW_ANON", "0") === "1" ? "" : "account_required")
+    : (env("AI_REQUIRE_CONFIRMED", "1") === "1" && !user.email_confirmed_at && !user.phone_confirmed_at ? "email_unconfirmed" : "");
 
   const key = env("GEMINI_API_KEY");
   const model = env("GEMINI_MODEL", "gemini-3.5-flash-lite");
   if (!key) return json({ error: "not_configured" }, 503);
-  const anon = !!user.is_anonymous;
   const LIMIT = anon
     ? { create: num("AI_DAILY_CREATE_ANON", 20), assist: num("AI_DAILY_ASSIST_ANON", 5) }
     : { create: num("AI_DAILY_CREATE", 40), assist: num("AI_DAILY_ASSIST", 10) };
-  const GLOBAL = num("AI_DAILY_GLOBAL", 1500);
+  const GLOBAL = num("AI_DAILY_GLOBAL", 300);
   const PER_MIN = num("AI_PER_MINUTE", 20);
   const BUDGET = { day: money("AI_DAILY_BUDGET_USD", 5), month: money("AI_MONTHLY_BUDGET_USD", 50) };
   const PRICE = { tin: money("AI_PRICE_IN", 0.30), tout: money("AI_PRICE_OUT", 2.50) }; // USD por millón de tokens
@@ -151,11 +155,13 @@ Deno.serve(async (req) => {
 
   const age = ageOf(user);
   if (body && body.ping) {
+    if (blocked) return json({ ok: true, model, age, blocked, left: { create: 0, assist: 0 } });
     try {
       return json({ ok: true, model, age, left: { create: Math.max(0, await left("create", false)), assist: Math.max(0, await left("assist", false)) } });
     } catch (e) { console.error(e); return json({ error: "db" }, 500); }
   }
 
+  if (blocked) return json({ error: blocked }, 403);
   if (age === "unknown") return json({ error: "age_required" }, 403);
   if (age === "minor") return json({ error: "age_restricted" }, 403);
 

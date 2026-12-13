@@ -30,7 +30,11 @@ policy can't allow for EU users. With billing on, the same key moves to the paid
    | `AI_MONTHLY_BUDGET_USD` | `50` | Same, for the calendar month |
    | `AI_PRICE_IN` / `AI_PRICE_OUT` | `0.30` / `2.50` | USD per million input / output tokens of your model. Update them if you change `GEMINI_MODEL` or Google changes prices |
    | `AI_PER_MINUTE` | `20` | Calls per person per minute (creating a subject makes ~2 at a time) |
-   | `AI_DAILY_CREATE_ANON` / `AI_DAILY_ASSIST_ANON` | `20` / `5` | Daily uses for people without an account (they can make new guest sessions, so they get less) |
+   | `AI_ALLOW_ANON` | `0` | `1` lets guest sessions (no account) use the server AI. Leave it at `0`: anyone can create guest sessions in bulk |
+   | `AI_REQUIRE_CONFIRMED` | `1` | Only accounts with a confirmed email use the server AI |
+   | `AI_DAILY_CREATE_ANON` / `AI_DAILY_ASSIST_ANON` | `20` / `5` | Daily uses for guest sessions, only if `AI_ALLOW_ANON` is `1` |
+   | `AI_DAILY_GLOBAL` | `300` | Calls per day across everyone |
+   | `ALLOWED_ORIGINS` | (any) | Web origins allowed to call the functions: `https://estudiapp.dev,https://localhost,http://tauri.localhost,tauri://localhost` |
    | `AI_MAX_OUTPUT` | `32000` | Output tokens per call at most |
 
    With the 5 USD default, a bad day costs at most about 5 USD; a normal one is a few cents per subject created.
